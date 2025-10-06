@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>IC 7476 Interactive Flip-Flop Simulator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>IC 7476 — Interactive Flip-Flop Lab</h1>
+    <p class="subtitle">Dual JK master-slave flip-flop. Explore JK, T, D modes with live clock, waveform, and interactive switches.</p>
+  </header>
+
+  <main class="container">
+    <section class="left">
+      <div class="card info">
+        <h2>IC 7476 Pin Diagram</h2>
+        <!-- simple inline SVG schematic (stylized) -->
+        <div class="svg-wrap" title="Simplified 7476 pin view (for educational use)">
+<svg width="320" height="180" viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg">
+  <rect x="20" y="10" width="280" height="160" rx="10" fill="#0b1220" stroke="#254151" stroke-width="2"/>
+  <text x="160" y="30" fill="#63b3ed" font-family="Arial" font-size="14" text-anchor="middle">IC 7476 (Dual JK MS FF)</text>
+
+  <!-- left pins -->
+  <g fill="#94a3b8" font-size="12" font-family="Arial">
+    <text x="40" y="60">1 CLK</text>
+    <text x="40" y="80">2 PRE</text>
+    <text x="40" y="100">3 CLR</text>
+    <text x="40" y="120">4 J</text>
+    <text x="40" y="140">5 Vcc</text>
+  </g>
+
+  <!-- right pins -->
+  <g fill="#94a3b8" font-size="12" font-family="Arial" text-anchor="end">
+    <text x="280" y="60">15 Q</text>
+    <text x="280" y="80">14 Q̅</text>
+    <text x="280" y="100">13 GND</text>
+    <text x="280" y="120">12 K</text>
+    <text x="280" y="140">11 Q</text>
+  </g>
+
+  <!-- small legend -->
+  <text x="160" y="165" fill="#94a3b8" font-size="10" text-anchor="middle">Simplified educational pinout (one half)</text>
+</svg>
+        </div>
+        <p class="caption">Preset and Clear are <b>active-low</b> (click to assert). Clock edge is falling (1 → 0) for this simulation.</p>
+      </div>
+
+      <div class="card theory">
+        <h2>Theory (quick)</h2>
+        <ul>
+          <li><b>JK</b>: J/K control Set/Reset/Toggle/Hold.</li>
+          <li><b>T</b>: Toggle when T = 1 (useful as frequency divider).</li>
+          <li><b>D</b>: Data latch — Q follows D at clock edge.</li>
+          <li><b>Preset (PRE)</b>: Active LOW — forces Q = 1 immediately.</li>
+          <li><b>Clear (CLR)</b>: Active LOW — forces Q = 0 immediately.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="right">
+      <div class="card controls">
+        <h2>Controls</h2>
+
+        <div class="modes" role="tablist" aria-label="Mode selector">
+          <button class="mode-btn active" id="modeJK" onclick="setMode('JK')" title="Standard JK behavior">JK</button>
+          <button class="mode-btn" id="modeT" onclick="setMode('T')" title="Connect J=K to form T">T</button>
+          <button class="mode-btn" id="modeD" onclick="setMode('D')" title="D input (J=D, K=!D)">D</button>
+        </div>
+
+        <div class="switches">
+          <!-- interactive toggle switches (visually like real switches) -->
+          <div class="switch-row" id="jk-row">
+            <div class="switch" onclick="toggleInput('J')" id="sw-J" data-tip="J input: Set when K=0"><div class="sw-label">J</div><div class="sw-knob">0</div></div>
+            <div class="switch" onclick="toggleInput('K')" id="sw-K" data-tip="K input: Reset when J=0"><div class="sw-label">K</div><div class="sw-knob">0</div></div>
+          </div>
+
+          <div class="switch-row">
+            <div class="switch" onclick="toggleInput('D')" id="sw-D" data-tip="D input: used in D mode"><div class="sw-label">D</div><div class="sw-knob">0</div></div>
+            <div class="switch" onclick="toggleInput('T')" id="sw-T" data-tip="T input: used in T mode"><div class="sw-label">T</div><div class="sw-knob">0</div></div>
+          </div>
+
+          <div class="switch-row">
+            <div class="switch special" id="sw-CLK" onclick="toggleClock()" data-tip="Clock (manual): toggles 0↔1. Falling edge triggers state change."><div class="sw-label">CLK</div><div class="sw-knob">0</div></div>
+
+            <div class="switch special" id="sw-AUTO" onclick="toggleAutoClock()" data-tip="Auto clock: run continuous pulses"><div class="sw-label">Auto</div><div class="sw-knob">OFF</div></div>
+          </div>
+
+          <div class="switch-row">
+            <div class="switch async" id="sw-PRE" onclick="toggleInput('PRE')" data-tip="Preset (active-low): forces Q=1 immediately"><div class="sw-label">PRE</div><div class="sw-knob">1</div></div>
+
+            <div class="switch async" id="sw-CLR" onclick="toggleInput('CLR')" data-tip="Clear (active-low): forces Q=0 immediately"><div class="sw-label">CLR</div><div class="sw-knob">1</div></div>
+          </div>
+        </div>
+
+        <div class="controls-row">
+          <button class="action" onclick="pulseClockSingle()" title="Generate one short clock pulse">Pulse Clock</button>
+          <label class="small">
+            <input id="autoRate" type="range" min="100" max="1200" step="50" value="500">
+            Auto rate (ms)
+          </label>
+
+          <label class="small">
+            <input id="showWave" type="checkbox" onchange="toggleWaveform(this.checked)">
+            Show waveform
+          </label>
+        </div>
+      </div>
+
+      <div class="card outputs">
+        <h2>Outputs & Status</h2>
+        <div class="leds">
+          <div class="led-block"><div id="ledQ" class="led" title="Q output"></div><div>Q = <span id="txtQ">0</span></div></div>
+          <div class="led-block"><div id="ledQbar" class="led" title="Q̅ output"></div><div>Q̅ = <span id="txtQbar">1</span></div></div>
+          <div class="led-block"><div id="ledCLK" class="led small" title="Clock indicator"></div><div>CLK = <span id="txtCLK">0</span></div></div>
+        </div>
+
+        <div class="status">
+          <pre id="statusConsole">Mode: JK | State: Q=0 Q̅=1 | Last event: init</pre>
+        </div>
+      </div>
+
+      <div class="card waveform" id="waveCard" style="display:none">
+        <h2>Waveform</h2>
+        <canvas id="waveCanvas" width="640" height="140"></canvas>
+        <div class="wave-legend"><span class="legend clk"></span>Clock <span class="legend q"></span>Q</div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Designed for learning — IC 7476 flip-flop simulation • Preset & Clear are active-low • Clock triggers on falling edge.</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
